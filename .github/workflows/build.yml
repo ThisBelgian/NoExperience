@@ -1,0 +1,72 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get CommonLibF4 (jarari multi-runtime fork, OG + NG + AE)
+        run: |
+          git clone --recurse-submodules -b agent/fix-bhk-pickdata-ae https://github.com/jarari/CommonLibF4 lib/commonlibf4
+          git -C lib/commonlibf4 checkout bd6b320765b53842b935083831ca90b095790a51
+          git -C lib/commonlibf4 submodule update --init --recursive
+
+      - uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: latest
+
+      - name: Build
+        run: |
+          xmake config -y -m releasedbg
+          xmake build -y -v
+
+      - name: Package mod
+        shell: pwsh
+        run: |
+          $dll = Get-ChildItem -Recurse build -Filter GLXRM_NoExperience.dll | Select-Object -First 1
+          New-Item -ItemType Directory -Force out/F4SE/Plugins | Out-Null
+          Copy-Item $dll.FullName out/F4SE/Plugins/
+          Copy-Item GLXRM_NoExperience.ini out/F4SE/Plugins/
+          Compress-Archive -Path out/F4SE -DestinationPath NoExperience-Mod.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NoExperience-Mod
+          path: NoExperience-Mod.zip
+
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: No Experience ${{ github.ref_name }}
+          files: NoExperience-Mod.zip
+          body: |
+            Blocks the experience Fallout 4 rewards for the sources you choose in `GLXRM_NoExperience.ini`.
+
+            **Requirements:** Fallout 4 1.11.x (Anniversary Edition), F4SE, Address Library for F4SE Plugins.
+
+            **Install:** add the zip with your mod manager, or copy the `F4SE` folder into `Fallout 4\\Data`.
+
+      - name: Publish to dist branch
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          Copy-Item NoExperience-Mod.zip $env:RUNNER_TEMP/
+          git checkout --orphan dist
+          git rm -rf --cached . | Out-Null
+          Copy-Item $env:RUNNER_TEMP/NoExperience-Mod.zip .
+          git add -f NoExperience-Mod.zip
+          git commit -m "Build $env:GITHUB_SHA"
+          git push -f origin dist
