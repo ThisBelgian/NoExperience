@@ -18,6 +18,8 @@ namespace Settings
 		std::atomic<bool> g_bonusIntNoPenalty{ false };
 		std::atomic<bool> g_bonusIdiot{ false };
 		std::atomic<bool> g_bonusGab{ false };
+		std::atomic<bool> g_unknownEnabled{ true };
+		std::atomic<bool> g_logXP{ false };
 
 		// Game settings: only read on the main thread (load / data ready)
 		std::optional<float>        g_xpModMult;
@@ -130,6 +132,8 @@ namespace Settings
 
 	bool IntelligenceBonus() { return g_bonusInt.load(std::memory_order_relaxed); }
 	bool IntelligenceNoPenalty() { return g_bonusIntNoPenalty.load(std::memory_order_relaxed); }
+	bool UnknownEnabled() { return g_unknownEnabled.load(std::memory_order_relaxed); }
+	bool LogXP() { return g_logXP.load(std::memory_order_relaxed); }
 	bool IdiotSavantBonus() { return g_bonusIdiot.load(std::memory_order_relaxed); }
 	bool GiftOfGabBonus() { return g_bonusGab.load(std::memory_order_relaxed); }
 
@@ -142,6 +146,7 @@ namespace Settings
 		enabled.fill(true);
 
 		bool                        bonusInt = false, bonusIntNoPenalty = false, bonusIdiot = false, bonusGab = false;
+		bool                        unknownEnabled = true, logXP = false;
 		std::optional<float>        xpModMult;
 		std::optional<std::int32_t> xpBase, xpBumpBase;
 
@@ -206,6 +211,17 @@ namespace Settings
 						REX::WARN("Could not read '{}', leaving it as the game has it", line);
 					}
 				}
+			} else if (section == "enablexp" && key == "bunknown") {
+				matched = true;
+				if (!ParseBool(value, unknownEnabled)) {
+					REX::WARN("Could not read '{}', allowing unknown XP", line);
+					unknownEnabled = true;
+				}
+			} else if (section == "debug" && key == "blogxp") {
+				matched = true;
+				if (!ParseBool(value, logXP)) {
+					logXP = false;
+				}
 			} else if (section == "fixedxpbonuses") {
 				bool* target = key == "bintelligence" ? &bonusInt : key == "bintelligencenopenalty" ? &bonusIntNoPenalty : key == "bidiotsavant" ? &bonusIdiot : key == "bgiftofgab" ? &bonusGab : nullptr;
 				if (target) {
@@ -243,6 +259,8 @@ namespace Settings
 		g_bonusIntNoPenalty.store(bonusIntNoPenalty, std::memory_order_relaxed);
 		g_bonusIdiot.store(bonusIdiot, std::memory_order_relaxed);
 		g_bonusGab.store(bonusGab, std::memory_order_relaxed);
+		g_unknownEnabled.store(unknownEnabled, std::memory_order_relaxed);
+		g_logXP.store(logXP, std::memory_order_relaxed);
 		g_xpModMult = xpModMult;
 		g_xpBase = xpBase;
 		g_xpBumpBase = xpBumpBase;
@@ -271,6 +289,10 @@ namespace Settings
 			} else {
 				REX::INFO("  {:<22} {}", kNames[i], state);
 			}
+		}
+		REX::INFO("  {:<22} {}", "Unknown", unknownEnabled ? "vanilla" : "blocked");
+		if (logXP) {
+			REX::INFO("  Logging every XP reward (bLogXP)");
 		}
 	}
 }

@@ -52,13 +52,15 @@ namespace
 		Site{ 2232995, 0x57, Settings::Source::kQuests, CallKind::kDirect },
 		Site{ 2252640, 0x92, Settings::Source::kRewardPlayerXPFunction, CallKind::kOther },
 		Site{ 2223013, 0x525, Settings::Source::kConstruction, CallKind::kDirect },  // crafting at a workbench
+		Site{ 2223013, 0xCBA, Settings::Source::kConstruction, CallKind::kDirect },  // cooking (found in v2.3 logs)
 		Site{ 2195155, 0x5C2, Settings::Source::kWorkshop, CallKind::kDirect },      // building in workshop mode
 	};
 
 	// Functions searched at startup for direct calls to RewardExperience
 	// (AE ID, source). TryUnlockObject = second lockpicking site in the original.
-	constexpr std::array<std::pair<std::uint64_t, Settings::Source>, 1> kScanAE{ {
+	constexpr std::array<std::pair<std::uint64_t, Settings::Source>, 2> kScanAE{ {
 		{ 2233040, Settings::Source::kLockpicking },
+		{ 2223013, Settings::Source::kConstruction },  // every crafting / cooking reward
 	} };
 
 	// Fallout 4 1.10.163 (OG): the original plugin's call sites (call + 5 bytes)
@@ -295,35 +297,97 @@ namespace
 		}
 	}
 
+	// "ID + offset" of an address, for the log, so a new source is easy to add
+	std::string Describe(std::uintptr_t a_addr)
+	{
+		static bool loaded = false;
+		auto        o2i = REL::Offset2ID::GetSingleton();
+		if (!loaded) {
+			loaded = true;
+			try {
+				o2i->load_v2();
+			} catch (...) {
+				try {
+					o2i->load_v5();
+				} catch (...) {
+				}
+			}
+		}
+		const auto rva = a_addr - g_base;
+		if (o2i->size() > 0) {
+			auto it = std::upper_bound(o2i->begin(), o2i->end(), rva, [](std::uintptr_t a_value, const auto& a_elem) {
+				return a_value < a_elem.offset;
+			});
+			if (it != o2i->begin()) {
+				--it;
+				return std::format("return RVA {:X} = ID {} + 0x{:X}", rva, it->id, rva - it->offset);
+			}
+		}
+		return std::format("return RVA {:X}", rva);
+	}
+
+	const char* SourceName(const std::optional<Settings::Source>& a_source)
+	{
+		return a_source ? Settings::Name(*a_source) : "Unknown";
+	}
+
 	void Hook(RE::Actor* a_actor, float a_amount, bool a_direct, RE::TESObjectREFR* a_target, RE::TESObjectREFR* a_weapon)
 	{
 		const auto ret = reinterpret_cast<std::uintptr_t>(_ReturnAddress());
 
+		std::optional<Settings::Source> source;
 		for (const auto& e : g_entries) {
-			if (e.ret != ret) {
-				continue;
+			if (e.ret == ret) {
+				source = e.source;
+				break;
 			}
-			if (!Settings::IsEnabled(e.source)) {
-				return;  // this XP source is turned off
-			}
-			if (const auto fixed = Settings::FixedAmount(e.source); fixed > 0 && a_actor) {
-				// Fixed XP: "direct" skips every game bonus; only the ones allowed
-				// in [FixedXPBonuses] are added back
-				const float amount = FixedWithAllowedBonuses(a_actor, e.source, static_cast<float>(fixed));
-				g_original(a_actor, amount, true, a_target, a_weapon);
-				return;
+		}
+
+		// A reward of 0 XP or less is the game checking for a level up (it happens when
+		// XP lands exactly on the next level). It must reach the game untouched: a fixed
+		// amount would turn it into real XP, and blocking it would skip the level up.
+		if (a_amount <= 0.0F) {
+			if (Settings::LogXP()) {
+				REX::INFO("XP {:<22} game {:.1f} -> passed through (level-up check)", SourceName(source), a_amount);
 			}
 			g_original(a_actor, a_amount, a_direct, a_target, a_weapon);
 			return;
 		}
 
-		// Not a known source: let it through, and log it once so it can be added
-		{
-			std::scoped_lock lock(g_unknownLock);
-			if (std::find(g_unknownLogged.begin(), g_unknownLogged.end(), ret) == g_unknownLogged.end()) {
-				g_unknownLogged.push_back(ret);
-				REX::INFO("XP {:.1f} from an unrecognised source (return RVA {:X}), allowed", a_amount, ret - g_base);
+		if (!source) {
+			const bool allowed = Settings::UnknownEnabled();
+			{
+				// Log each unknown call site once, so it can be added as a source
+				std::scoped_lock lock(g_unknownLock);
+				if (std::find(g_unknownLogged.begin(), g_unknownLogged.end(), ret) == g_unknownLogged.end()) {
+					g_unknownLogged.push_back(ret);
+					REX::INFO("XP {:.1f} from an unrecognised source ({}), {}", a_amount, Describe(ret), allowed ? "allowed" : "blocked by bUnknown = 0");
+				}
 			}
+			if (allowed) {
+				g_original(a_actor, a_amount, a_direct, a_target, a_weapon);
+			}
+			return;
+		}
+
+		if (!Settings::IsEnabled(*source)) {
+			if (Settings::LogXP()) {
+				REX::INFO("XP {:<22} game {:.1f} -> blocked", Settings::Name(*source), a_amount);
+			}
+			return;
+		}
+		if (const auto fixed = Settings::FixedAmount(*source); fixed > 0 && a_actor) {
+			// Fixed XP: "direct" skips every game bonus; only the ones allowed
+			// in [FixedXPBonuses] are added back
+			const float amount = FixedWithAllowedBonuses(a_actor, *source, static_cast<float>(fixed));
+			if (Settings::LogXP()) {
+				REX::INFO("XP {:<22} game {:.1f} -> fixed {:.1f}", Settings::Name(*source), a_amount, amount);
+			}
+			g_original(a_actor, amount, true, a_target, a_weapon);
+			return;
+		}
+		if (Settings::LogXP()) {
+			REX::INFO("XP {:<22} game {:.1f} -> vanilla", Settings::Name(*source), a_amount);
 		}
 		g_original(a_actor, a_amount, a_direct, a_target, a_weapon);
 	}
@@ -380,7 +444,7 @@ F4SE_PLUGIN_QUERY(const F4SE::QueryInterface* a_f4se, F4SE::PluginInfo* a_info)
 {
 	a_info->infoVersion = F4SE::PluginInfo::kVersion;
 	a_info->name = "GLXRM_NoExperience";
-	a_info->version = 230;  // 2.3.0
+	a_info->version = 240;  // 2.4.0
 
 	if (a_f4se->IsEditor()) {
 		return false;

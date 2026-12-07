@@ -9,6 +9,7 @@ The game gives the player XP through one function, `Actor::RewardExperience`. Th
 * source set to `0` in `[EnableXP]`: the XP is dropped
 * source has a number in `[FixedXP]`: exactly that much XP is given, with the game's own "direct" flag set, so Intelligence and other bonuses don't change it
 * otherwise: vanilla
+* a reward of 0 XP is always passed through untouched: the game uses it to trigger a level up when your XP lands exactly on the next level
 
 ### Fixed XP bonuses
 
@@ -29,13 +30,18 @@ Fixed XP normally ignores every XP bonus. `[FixedXPBonuses]` can let exactly thr
 * `iXPBase`: XP needed for level 2 (vanilla 200)
 * `iXPBumpBase`: extra XP needed per level after that (vanilla 75)
 
-Every call site is verified at startup. If one doesn't match (another game version, another mod), that source is left vanilla and the log says so. XP from a source it doesn't know is allowed and logged once.
+Every call site is verified at startup. If one doesn't match (another game version, another mod), that source is left vanilla and the log says so.
+
+### Unknown sources and logging
+
+* `bUnknown` in `[EnableXP]`: XP from anywhere the mod doesn't recognise (other mods, sources not mapped yet). `0` blocks it as a safety net, `1` allows it. Either way the log names each one the first time, with its game address, so it can be added as a proper source.
+* `bLogXP` in `[Debug]`: writes every XP reward to the log, with its source, the game's amount and the amount given.
 
 ## XP sources
 
 | Setting | Source | AE |
 |---|---|---|
-| Construction | Crafting at a workbench | ✓ |
+| Construction | Crafting and cooking at any workbench | ✓ |
 | Hacking | Terminals | ✓ |
 | Kill | Kills | ✓ |
 | Lockpicking | Locks | ✓ |

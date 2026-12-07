@@ -41,6 +41,13 @@ namespace Settings
 	bool IdiotSavantBonus();   // random 3x / 5x, rank 3 kill streak
 	bool GiftOfGabBonus();     // 2x for speech checks and new locations
 
+	// [EnableXP] bUnknown: XP from a call site this mod doesn't recognise.
+	// false = blocked (safety net). Missing = allowed (vanilla).
+	bool UnknownEnabled();
+
+	// [Debug] bLogXP: log every XP reward (source, game amount, amount given)
+	bool LogXP();
+
 	// Reads GLXRM_NoExperience.ini next to the DLL
 	void Load();
 }
