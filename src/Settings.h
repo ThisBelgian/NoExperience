@@ -48,6 +48,10 @@ namespace Settings
 	// [Debug] bLogXP: log every XP reward (source, game amount, amount given)
 	bool LogXP();
 
+	// [Fixes] bExactLevelUp: when XP lands exactly on the next level, level up right
+	// away (0/next) instead of waiting at full/full for the next XP
+	bool ExactLevelUp();
+
 	// Reads GLXRM_NoExperience.ini next to the DLL
 	void Load();
 }

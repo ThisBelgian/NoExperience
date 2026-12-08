@@ -20,6 +20,7 @@ namespace Settings
 		std::atomic<bool> g_bonusGab{ false };
 		std::atomic<bool> g_unknownEnabled{ true };
 		std::atomic<bool> g_logXP{ false };
+		std::atomic<bool> g_exactLevelUp{ false };
 
 		// Game settings: only read on the main thread (load / data ready)
 		std::optional<float>        g_xpModMult;
@@ -134,6 +135,7 @@ namespace Settings
 	bool IntelligenceNoPenalty() { return g_bonusIntNoPenalty.load(std::memory_order_relaxed); }
 	bool UnknownEnabled() { return g_unknownEnabled.load(std::memory_order_relaxed); }
 	bool LogXP() { return g_logXP.load(std::memory_order_relaxed); }
+	bool ExactLevelUp() { return g_exactLevelUp.load(std::memory_order_relaxed); }
 	bool IdiotSavantBonus() { return g_bonusIdiot.load(std::memory_order_relaxed); }
 	bool GiftOfGabBonus() { return g_bonusGab.load(std::memory_order_relaxed); }
 
@@ -146,7 +148,7 @@ namespace Settings
 		enabled.fill(true);
 
 		bool                        bonusInt = false, bonusIntNoPenalty = false, bonusIdiot = false, bonusGab = false;
-		bool                        unknownEnabled = true, logXP = false;
+		bool                        unknownEnabled = true, logXP = false, exactLevelUp = false;
 		std::optional<float>        xpModMult;
 		std::optional<std::int32_t> xpBase, xpBumpBase;
 
@@ -217,6 +219,11 @@ namespace Settings
 					REX::WARN("Could not read '{}', allowing unknown XP", line);
 					unknownEnabled = true;
 				}
+			} else if (section == "fixes" && key == "bexactlevelup") {
+				matched = true;
+				if (!ParseBool(value, exactLevelUp)) {
+					exactLevelUp = false;
+				}
 			} else if (section == "debug" && key == "blogxp") {
 				matched = true;
 				if (!ParseBool(value, logXP)) {
@@ -261,6 +268,7 @@ namespace Settings
 		g_bonusGab.store(bonusGab, std::memory_order_relaxed);
 		g_unknownEnabled.store(unknownEnabled, std::memory_order_relaxed);
 		g_logXP.store(logXP, std::memory_order_relaxed);
+		g_exactLevelUp.store(exactLevelUp, std::memory_order_relaxed);
 		g_xpModMult = xpModMult;
 		g_xpBase = xpBase;
 		g_xpBumpBase = xpBumpBase;
@@ -291,6 +299,7 @@ namespace Settings
 			}
 		}
 		REX::INFO("  {:<22} {}", "Unknown", unknownEnabled ? "vanilla" : "blocked");
+		REX::INFO("  Exact level up fix {}", exactLevelUp ? "on" : "off");
 		if (logXP) {
 			REX::INFO("  Logging every XP reward (bLogXP)");
 		}

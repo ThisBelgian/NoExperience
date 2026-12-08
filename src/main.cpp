@@ -346,7 +346,19 @@ namespace
 		// A reward of 0 XP or less is the game checking for a level up (it happens when
 		// XP lands exactly on the next level). It must reach the game untouched: a fixed
 		// amount would turn it into real XP, and blocking it would skip the level up.
+		//
+		// With bExactLevelUp the check gets a tiny 0.01 XP instead, so XP goes just past
+		// the threshold and the level up happens right away: the next level starts at
+		// 0/next (0.01 really) instead of sitting at full/full until the next XP.
 		if (a_amount <= 0.0F) {
+			if (a_amount == 0.0F && Settings::ExactLevelUp()) {
+				constexpr float kNudge = 0.01F;
+				if (Settings::LogXP()) {
+					REX::INFO("XP {:<22} game 0.0 -> level-up check, nudged by {}", SourceName(source), kNudge);
+				}
+				g_original(a_actor, kNudge, true, a_target, a_weapon);
+				return;
+			}
 			if (Settings::LogXP()) {
 				REX::INFO("XP {:<22} game {:.1f} -> passed through (level-up check)", SourceName(source), a_amount);
 			}
@@ -444,7 +456,7 @@ F4SE_PLUGIN_QUERY(const F4SE::QueryInterface* a_f4se, F4SE::PluginInfo* a_info)
 {
 	a_info->infoVersion = F4SE::PluginInfo::kVersion;
 	a_info->name = "GLXRM_NoExperience";
-	a_info->version = 240;  // 2.4.0
+	a_info->version = 250;  // 2.5.0
 
 	if (a_f4se->IsEditor()) {
 		return false;

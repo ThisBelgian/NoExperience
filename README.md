@@ -9,7 +9,7 @@ The game gives the player XP through one function, `Actor::RewardExperience`. Th
 * source set to `0` in `[EnableXP]`: the XP is dropped
 * source has a number in `[FixedXP]`: exactly that much XP is given, with the game's own "direct" flag set, so Intelligence and other bonuses don't change it
 * otherwise: vanilla
-* a reward of 0 XP is always passed through untouched: the game uses it to trigger a level up when your XP lands exactly on the next level
+* a reward of 0 XP is the game checking for a level up when your XP lands exactly on the next level. It is never replaced by a fixed amount. With `bExactLevelUp = 1` in `[Fixes]` it becomes 0.01 XP, so the level up happens right away and the next level starts at 0 instead of waiting at full
 
 ### Fixed XP bonuses
 
