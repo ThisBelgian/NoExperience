@@ -51,11 +51,18 @@ jobs:
           name: No Experience ${{ github.ref_name }}
           files: NoExperience-Mod.zip
           body: |
-            Blocks the experience Fallout 4 rewards for the sources you choose in `GLXRM_NoExperience.ini`.
+            Port of GLXRM's No Experience F4SE plugin to Fallout 4 AE. Choose per source in `GLXRM_NoExperience.ini` whether you get XP, none at all, or a fixed amount that nothing can change.
+
+            * Sources: kills, lockpicking, hacking, location discovery, speech checks, quests, crafting and cooking, workshop building, scripts
+            * Fixed XP, with optional Intelligence (debuffs can be ignored), Idiot Savant and Gift of Gab bonuses
+            * Safety net that blocks XP from unrecognised sources
+            * Overrides for fXPModMult, iXPBase and iXPBumpBase
 
             **Requirements:** Fallout 4 1.11.x (Anniversary Edition), F4SE, Address Library for F4SE Plugins.
 
-            **Install:** add the zip with your mod manager, or copy the `F4SE` folder into `Fallout 4\\Data`.
+            **Install:** add the zip with your mod manager, or copy the `F4SE` folder into `Fallout 4\Data`.
+
+            Original mod by GLXRM, published with permission. Tested by ByteSix.
 
       - name: Publish to dist branch
         if: github.ref == 'refs/heads/main'
